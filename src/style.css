@@ -1,0 +1,537 @@
+:root {
+  --blue: #2f80ed;
+  --red: #e5484d;
+  --text: #1f2328;
+  --muted: #6b7280;
+  --surface: rgba(255, 255, 255, 0.94);
+  --border: #d8dbe2;
+  font-family:
+    system-ui,
+    -apple-system,
+    'Segoe UI',
+    sans-serif;
+  font-size: 14px;
+  color: var(--text);
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#app {
+  margin: 0;
+  height: 100%;
+  overflow: hidden;
+}
+
+.viewport {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+}
+
+.viewport canvas {
+  display: block;
+}
+
+.label-layer {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.room-label {
+  font-size: 13px;
+  font-weight: 600;
+  color: #8a8f98;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+
+.furniture-label {
+  font-size: 11px;
+  color: #fff;
+  background: rgba(31, 35, 40, 0.65);
+  padding: 1px 5px;
+  border-radius: 4px;
+  white-space: nowrap;
+}
+
+.panel {
+  position: absolute;
+  z-index: 1;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.08);
+}
+
+button {
+  font: inherit;
+  cursor: pointer;
+}
+
+.tool-button,
+.segmented button {
+  border: 1px solid var(--border);
+  background: #fff;
+  border-radius: 6px;
+  padding: 6px 10px;
+}
+
+.tool-button.active,
+.segmented button.active {
+  background: var(--blue);
+  border-color: var(--blue);
+  color: #fff;
+}
+
+.tool-button:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.toolbar {
+  top: 12px;
+  left: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 8px;
+}
+
+.segmented {
+  display: flex;
+}
+
+.segmented button {
+  flex: 1;
+  border-radius: 0;
+}
+
+.segmented button:first-child {
+  border-radius: 6px 0 0 6px;
+}
+
+.segmented button:last-child {
+  border-radius: 0 6px 6px 0;
+  border-left: none;
+}
+
+.side-panel {
+  top: 12px;
+  right: 12px;
+  width: 290px;
+  max-height: calc(100% - 90px);
+  display: flex;
+  flex-direction: column;
+}
+
+.side-panel header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 10px 12px;
+  border-bottom: 1px solid var(--border);
+}
+
+.side-panel h2 {
+  margin: 0;
+  font-size: 15px;
+}
+
+.add-button {
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  border: none;
+  background: var(--blue);
+  color: #fff;
+  font-size: 18px;
+  line-height: 1;
+}
+
+.item-list {
+  list-style: none;
+  margin: 0;
+  padding: 6px;
+  overflow-y: auto;
+}
+
+.item-list li {
+  border-radius: 6px;
+  margin-bottom: 2px;
+}
+
+.item-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 8px;
+  padding: 8px 10px;
+  cursor: pointer;
+  border-radius: 6px;
+}
+
+.item-header:hover {
+  background: #eef4fd;
+}
+
+.item-list li.empty {
+  padding: 8px 10px;
+}
+
+.item-list li.focused {
+  outline: 2px solid var(--blue);
+  background: #eef4fd;
+}
+
+.item-list li.selected {
+  outline: 2px solid var(--red);
+  background: #fdeeee;
+}
+
+.item-detail,
+.empty {
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.error-console {
+  left: 12px;
+  bottom: 12px;
+  width: 320px;
+  padding: 8px 12px;
+}
+
+.error-console {
+  width: 380px;
+  max-height: 40%;
+  display: flex;
+  flex-direction: column;
+}
+
+.error-console header {
+  display: flex;
+  justify-content: space-between;
+  font-weight: 600;
+  cursor: pointer;
+  user-select: none;
+}
+
+.error-console.has-errors header {
+  color: var(--red);
+}
+
+.error-console.collapsed .issue-list {
+  display: none;
+}
+
+.issue-list {
+  list-style: none;
+  margin: 6px 0 0;
+  padding: 0;
+  overflow-y: auto;
+}
+
+.issue-list li {
+  display: flex;
+  gap: 8px;
+  padding: 4px 6px;
+  border-radius: 5px;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.issue-list li:hover {
+  background: #eef4fd;
+}
+
+.issue-list li.empty {
+  cursor: default;
+}
+
+.issue-icon {
+  flex: none;
+}
+
+.issue-list li.error .issue-icon {
+  color: var(--red);
+}
+
+.issue-list li.warning .issue-icon {
+  color: #e8a317;
+}
+
+.io-bar {
+  right: 12px;
+  bottom: 12px;
+  display: flex;
+  gap: 6px;
+  padding: 8px;
+}
+
+.card {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 4px 10px 10px;
+  cursor: default;
+}
+
+.field-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px 8px;
+}
+
+.field-grid.cols-3 {
+  grid-template-columns: 1fr 1fr 1fr;
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  position: relative;
+}
+
+.field-label {
+  font-size: 11px;
+  color: var(--muted);
+}
+
+.field input[type='text'],
+.field input[type='number'] {
+  font: inherit;
+  width: 100%;
+  padding: 4px 28px 4px 6px;
+  border: 1px solid var(--border);
+  border-radius: 5px;
+  background: #fff;
+}
+
+.field input[type='text'] {
+  padding-right: 6px;
+}
+
+.field input:focus {
+  outline: 2px solid var(--blue);
+  outline-offset: -1px;
+}
+
+.field input[type='color'] {
+  width: 100%;
+  height: 28px;
+  padding: 0 2px;
+  border: 1px solid var(--border);
+  border-radius: 5px;
+  background: #fff;
+}
+
+.field-unit {
+  position: absolute;
+  right: 6px;
+  bottom: 6px;
+  font-size: 11px;
+  color: var(--muted);
+  pointer-events: none;
+}
+
+.field .segmented button {
+  padding: 4px 6px;
+  font-size: 12px;
+}
+
+.opening-fields {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 8px;
+  border: 2px solid var(--red);
+  border-radius: 8px;
+}
+
+.opening-fields h3 {
+  margin: 0;
+  font-size: 13px;
+  color: var(--red);
+}
+
+.card-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.card-footer {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.toggle-field {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.room-area {
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.card-actions .tool-button {
+  padding: 4px 8px;
+  font-size: 12px;
+}
+
+.tool-button.danger {
+  color: var(--red);
+  border-color: #f2c4c5;
+}
+
+.context-menu {
+  position: fixed;
+  max-height: 70vh;
+  overflow-y: auto;
+  z-index: 10;
+  min-width: 180px;
+  padding: 4px;
+  background: #fff;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.15);
+}
+
+.context-menu button {
+  display: block;
+  width: 100%;
+  text-align: left;
+  border: none;
+  background: none;
+  padding: 7px 10px;
+  border-radius: 5px;
+}
+
+.context-menu button:hover:not(:disabled) {
+  background: #eef4fd;
+}
+
+.context-menu button.danger {
+  color: var(--red);
+}
+
+.context-menu button:disabled {
+  color: var(--muted);
+  cursor: not-allowed;
+}
+
+.dimension-label {
+  /* CSS2DRenderer sets z-index by depth: dimensions must stay above other labels. */
+  z-index: 100000 !important;
+  font-size: 12px;
+  font-weight: 600;
+  color: #fff;
+  background: var(--blue);
+  padding: 1px 6px;
+  border-radius: 4px;
+  white-space: nowrap;
+}
+
+.dimension-label.editable {
+  pointer-events: auto;
+  cursor: text;
+}
+
+.dimension-label.overview {
+  background: rgba(47, 128, 237, 0.85);
+  font-weight: 500;
+  font-size: 11px;
+}
+
+.dimension-label.active {
+  background: var(--red);
+  padding: 2px;
+}
+
+.dimension-input {
+  width: 64px;
+  font: inherit;
+  border: none;
+  border-radius: 3px;
+  padding: 1px 4px;
+}
+
+.toast {
+  position: fixed;
+  top: 16px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 20;
+  padding: 8px 14px;
+  border-radius: 8px;
+  background: #1f2328;
+  color: #fff;
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.2);
+}
+
+.toast.error {
+  background: var(--red);
+}
+
+.help-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 30;
+  display: grid;
+  place-items: center;
+  background: rgba(0, 0, 0, 0.25);
+}
+
+.help-card {
+  position: static;
+  background: #fff;
+  padding: 16px 20px;
+  min-width: 420px;
+}
+
+.help-card h2 {
+  margin: 0 0 12px;
+  font-size: 16px;
+}
+
+.help-card dl {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 8px 16px;
+  margin: 0;
+}
+
+.help-card dd {
+  margin: 0;
+}
+
+kbd {
+  font:
+    12px ui-monospace,
+    monospace;
+  padding: 2px 6px;
+  border: 1px solid var(--border);
+  border-bottom-width: 2px;
+  border-radius: 4px;
+  background: #f6f7f9;
+}
+
+body.architect .room-label {
+  color: #1c1c1c;
+}
+
+body.architect .furniture-label {
+  color: #1c1c1c;
+  background: none;
+}
