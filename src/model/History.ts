@@ -26,6 +26,11 @@ export class History<T> {
     return next;
   }
 
+  /** Every snapshot that undo/redo can still bring back. */
+  snapshots(): readonly T[] {
+    return [...this.past, ...this.future];
+  }
+
   clear(): void {
     this.past = [];
     this.future = [];

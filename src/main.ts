@@ -6,15 +6,18 @@ import { EditorState, targetKey } from './model/EditorState';
 import { computeDimensions, overviewDimensions, type Dimension } from './dimensions/compute';
 import { createFurniture, createRoom } from './model/factories';
 import { findFurniture } from './model/mutations';
+import type { Furniture } from './model/types';
 import { enableAutosave, loadSavedProject } from './model/persistence';
 import { Store } from './model/Store';
 import { targetExists } from './model/targets';
 import { DimensionLayer } from './scene/DimensionLayer';
 import { Interaction } from './scene/Interaction';
 import { RotationRing } from './scene/RotationRing';
+import { enableModelCleanup } from './model/modelStore';
+import { onModelLoaded } from './scene/modelCache';
 import { SceneManager } from './scene/SceneManager';
 import { rectToBox } from './scene/three-utils';
-import { exportJson, exportPng, importJson } from './io/projectFiles';
+import { exportJson, exportPng, importGlbFurniture, importJson } from './io/projectFiles';
 import { createIoBar } from './ui/BottomBars';
 import { openContextMenu } from './ui/ContextMenu';
 import { createErrorConsole } from './ui/ErrorConsole';
@@ -42,6 +45,7 @@ const UI_INSETS = { left: 210, right: 310, top: 0, bottom: 150 };
 const store = new Store(loadSavedProject() ?? createDemoProject());
 const editor = new EditorState();
 enableAutosave(store);
+enableModelCleanup(store);
 
 const viewport = el('div', { className: 'viewport' });
 document.querySelector('#app')!.append(viewport);
@@ -60,17 +64,25 @@ const actions = {
     editor.set({ focusedRoomId: room.id, selected: undefined });
   },
   addFurniture(anchor: HTMLElement) {
+    const insert = (item: Furniture) => {
+      store.update((project) => project.furniture.push(item));
+      editor.set({ selected: { kind: 'furniture', furnitureId: item.id } });
+    };
     // New furniture appears at the center of the view.
     const add =
       (preset: Partial<FurniturePreset> = {}) =>
-      () => {
-        const item = createFurniture({ ...preset, ...scene.viewCenter() });
-        store.update((project) => project.furniture.push(item));
-        editor.set({ selected: { kind: 'furniture', furnitureId: item.id } });
-      };
+      () =>
+        insert(createFurniture({ ...preset, ...scene.viewCenter() }));
     const { left, bottom } = anchor.getBoundingClientRect();
     openContextMenu(left, bottom + 4, [
       { label: 'Custom piece', onClick: add() },
+      {
+        label: 'From .glb',
+        onClick: async () => {
+          const item = await importGlbFurniture(scene.viewCenter());
+          if (item) insert(item);
+        },
+      },
       ...FURNITURE_CATALOG.map((preset) => ({
         label: `${preset.name} · ${preset.width}×${preset.length}`,
         onClick: add(preset),
@@ -208,6 +220,7 @@ editor.onChange((state) => {
   }
 });
 
+onModelLoaded(rebuild);
 rebuild();
 errorConsole.update(validate(store.state));
 scene.fit(undefined, false);

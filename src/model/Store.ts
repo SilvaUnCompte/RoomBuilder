@@ -19,6 +19,11 @@ export class Store {
     return this.project;
   }
 
+  /** The current project and every state reachable through undo/redo. */
+  get reachableStates(): readonly Project[] {
+    return [this.project, ...this.history.snapshots()];
+  }
+
   onChange(handler: (project: Project) => void): void {
     this.emitter.on('change', handler);
   }

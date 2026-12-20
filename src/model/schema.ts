@@ -38,6 +38,7 @@ const furnitureSchema = z.object({
   height: positive,
   rotation: z.number().min(0).lt(360),
   color: z.string(),
+  modelId: z.string().optional(),
 });
 
 export const projectSchema = z.object({

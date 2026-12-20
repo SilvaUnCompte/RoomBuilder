@@ -162,7 +162,7 @@ export function furnitureCard(store: Store, editor: EditorState, item: Furniture
       numberField('Length', item.length, (v) => resize((f) => (f.length = v)), { min: 1 }),
       numberField('Height', item.height, (v) => edit((f) => (f.height = v)), { min: 1 }),
     ),
-    colorField('Color', item.color, (color) => edit((f) => (f.color = color))),
+    item.modelId ? null : colorField('Color', item.color, (color) => edit((f) => (f.color = color))),
     actionRow(
       { text: 'Rotate 90° (R)', onClick: () => edit(rotateFurniture) },
       {

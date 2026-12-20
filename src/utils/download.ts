@@ -5,13 +5,13 @@ export function downloadBlob(blob: Blob, filename: string): void {
   URL.revokeObjectURL(url);
 }
 
-/** Opens the file picker and resolves with the chosen file's text. */
-export function pickTextFile(accept: string): Promise<string> {
-  return new Promise((resolve, reject) => {
+/** Opens the file picker and resolves with the chosen file. */
+export function pickFile(accept: string): Promise<File> {
+  return new Promise((resolve) => {
     const input = Object.assign(document.createElement('input'), { type: 'file', accept });
     input.onchange = () => {
       const file = input.files?.[0];
-      if (file) file.text().then(resolve, reject);
+      if (file) resolve(file);
     };
     input.click();
   });

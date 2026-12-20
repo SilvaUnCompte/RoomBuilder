@@ -91,6 +91,7 @@ export function hatchTexture(color: string): Texture {
 export function clearGroup(group: Object3D): void {
   for (const child of [...group.children]) {
     child.traverse((object) => {
+      if (object.userData.shared) return;
       const disposable = object as Object3D & {
         geometry?: { dispose(): void };
         material?: { dispose(): void };

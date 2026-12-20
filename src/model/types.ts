@@ -48,6 +48,8 @@ export interface Furniture {
   /** Clockwise, in degrees [0, 360). */
   rotation: number;
   color: string;
+  /** 3D model (.glb) stored in IndexedDB, stretched to the piece size. */
+  modelId?: string;
 }
 
 export interface Project {
