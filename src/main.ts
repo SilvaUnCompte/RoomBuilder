@@ -52,7 +52,7 @@ document.querySelector('#app')!.append(viewport);
 const scene = new SceneManager(viewport);
 scene.insets = UI_INSETS;
 new Interaction(scene, editor, store, createEditingHooks(store, editor));
-registerShortcuts(store, editor);
+registerShortcuts(store, editor, scene.rig);
 
 const actions = {
   fitAll: () => scene.fit(),

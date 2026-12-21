@@ -12,6 +12,8 @@ const TOP_CAMERA_HEIGHT = 5000;
 const ISO_FOV = 45;
 /** The 40° view looks down at 40° from the horizon. */
 const ISO_POLAR_ANGLE = THREE.MathUtils.degToRad(90 - 40);
+/** Part of the visible height the camera moves per arrow key press. */
+const KEY_PAN_RATIO = 0.1;
 /** Extra space (px) kept around fitted content. */
 const FIT_MARGIN = 24;
 /** Mouse wheel zoom speed multiplier (camera-controls default is 1, which feels sluggish). */
@@ -90,18 +92,30 @@ export class CameraRig {
     if (view === this.viewMode) return;
     const target = this.controls.getTarget(new Vector3());
     const halfFov = THREE.MathUtils.degToRad(ISO_FOV / 2);
+    const visibleHeight = this.visibleHeight();
     if (view === 'iso') {
-      const visibleHeight = (2 * ORTHO_HALF_HEIGHT) / this.top.zoom;
       this.isoControls.moveTo(target.x, target.y, target.z, false);
       this.isoControls.dollyTo(visibleHeight / (2 * Math.tan(halfFov)), false);
     } else {
-      const visibleHeight = 2 * this.isoControls.distance * Math.tan(halfFov);
       this.topControls.moveTo(target.x, target.y, target.z, false);
       this.topControls.zoomTo((2 * ORTHO_HALF_HEIGHT) / visibleHeight, false);
     }
     this.controls.enabled = false;
     this.viewMode = view;
     this.controls.enabled = true;
+  }
+
+  /** World height (cm) visible at the target in the current view. */
+  private visibleHeight(): number {
+    if (this.viewMode === 'top') return (2 * ORTHO_HALF_HEIGHT) / this.top.zoom;
+    return 2 * this.isoControls.distance * Math.tan(THREE.MathUtils.degToRad(ISO_FOV / 2));
+  }
+
+  /** Moves the camera parallel to the floor, in screen directions (right, up), by key steps. */
+  pan(right: number, up: number): void {
+    const step = this.visibleHeight() * KEY_PAN_RATIO;
+    void this.controls.truck(right * step, 0, true);
+    void this.controls.forward(up * step, true);
   }
 
   /** Point the camera looks at. */

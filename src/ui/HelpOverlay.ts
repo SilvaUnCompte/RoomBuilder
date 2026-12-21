@@ -4,6 +4,7 @@ const SHORTCUTS: [string, string][] = [
   ['Tab', 'Switch between room and furniture mode'],
   ['V', 'Switch between map and 40° view'],
   ['R', 'Rotate the selected piece by 90° (rotation ring shown: snap to the nearest 90°)'],
+  ['Arrow keys', 'Move the selected piece by 1 cm (Shift: 10 cm), or the camera if nothing is selected'],
   ['Delete', 'Delete the selected piece, opening or outlet'],
   ['Esc', 'Deselect, then leave the room'],
   ['Ctrl+Z / Ctrl+Y', 'Undo / redo'],
