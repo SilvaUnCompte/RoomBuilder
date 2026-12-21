@@ -2,16 +2,19 @@ import { furnitureDimensions } from '../dimensions/compute';
 import type { Target } from '../model/EditorState';
 import type { Furniture, Project, Room } from '../model/types';
 import {
-  distanceToRect,
+  clipPolygon,
+  distanceToPolygon,
+  furniturePolygon,
   furnitureRect,
-  intersectRects,
+  overlapArea,
+  polygonArea,
   pointOnWall,
-  rectArea,
   rectFromPoints,
+  rectPolygon,
   roomInnerRect,
-  uncoveredParts,
   unionRects,
   wallFrame,
+  type Point,
   type Rect,
 } from '../utils/geometry';
 import { doorSwings, leafWidth, openingSpan, swingSquare, wallSliceRect } from '../utils/openings';
@@ -52,10 +55,8 @@ function furnitureOverlaps(project: Project): Issue[] {
   const items = project.furniture;
   for (let i = 0; i < items.length; i++) {
     for (let j = i + 1; j < items.length; j++) {
-      const a = furnitureRect(items[i]);
-      const b = furnitureRect(items[j]);
-      const overlap = intersectRects(a, b);
-      if (!overlap || rectArea(overlap) < AREA_TOLERANCE) continue;
+      if (overlapArea(furniturePolygon(items[i]), furniturePolygon(items[j])) < AREA_TOLERANCE) continue;
+      const [a, b] = [furnitureRect(items[i]), furnitureRect(items[j])];
       issues.push({
         id: `overlap:${items[i].id}:${items[j].id}`,
         severity: 'error',
@@ -82,10 +83,12 @@ function walkableArea(project: Project): Rect[] {
 }
 
 function furnitureOutsideRooms(project: Project): Issue[] {
-  const walkable = walkableArea(project);
+  const walkable = walkableArea(project).map(rectPolygon);
   return project.furniture.flatMap((item) => {
-    const rect = furnitureRect(item);
-    const outside = uncoveredParts(rect, walkable).reduce((sum, part) => sum + rectArea(part), 0);
+    const footprint = furniturePolygon(item);
+    // Walkable rects do not overlap each other, so their shares of the footprint add up.
+    const inside = walkable.reduce((sum, area) => sum + overlapArea(footprint, area), 0);
+    const outside = polygonArea(footprint) - inside;
     if (outside < AREA_TOLERANCE) return [];
     return [
       {
@@ -93,7 +96,7 @@ function furnitureOutsideRooms(project: Project): Issue[] {
         severity: 'error' as const,
         message: `${item.name} is inside a wall or outside the rooms`,
         targets: [furnitureTarget(item)],
-        area: rect,
+        area: furnitureRect(item),
       },
     ];
   });
@@ -123,10 +126,12 @@ function openingIssues(project: Project): Issue[] {
 
       if (opening.type === 'door') issues.push(...doorBlockers(project, room, opening.id));
       if (opening.type === 'window') {
-        const zone = rectFromPoints(pointOnWall(frame, from), pointOnWall(frame, to, WINDOW_ZONE_DEPTH));
+        const zone = rectPolygon(
+          rectFromPoints(pointOnWall(frame, from), pointOnWall(frame, to, WINDOW_ZONE_DEPTH)),
+        );
         for (const item of project.furniture) {
-          if (item.height <= (opening.sillHeight ?? 0) || !intersectRects(furnitureRect(item), zone))
-            continue;
+          if (item.height <= (opening.sillHeight ?? 0)) continue;
+          if (overlapArea(furniturePolygon(item), zone) < AREA_TOLERANCE) continue;
           issues.push({
             id: `window:${opening.id}:${item.id}`,
             severity: 'warning',
@@ -147,13 +152,14 @@ function doorBlockers(project: Project, room: Room, doorId: string): Issue[] {
   const swings = doorSwings(door, frame, project.wallThickness);
   const swept = unionRects(swings.map(swingSquare))!;
   // The swept quarter disc is the part of the square closer to the hinge than the leaf width.
-  const blocks = (rect: Rect) =>
+  const blocks = (footprint: Point[]) =>
     swings.some((swing) => {
-      const clipped = intersectRects(rect, swingSquare(swing));
-      return clipped !== undefined && distanceToRect(swing.hinge, clipped) < leafWidth(swing);
+      const clipped = clipPolygon(footprint, rectPolygon(swingSquare(swing)));
+      if (polygonArea(clipped) < AREA_TOLERANCE) return false;
+      return distanceToPolygon(swing.hinge, clipped) < leafWidth(swing);
     });
   return project.furniture.flatMap((item) => {
-    if (!blocks(furnitureRect(item))) return [];
+    if (!blocks(furniturePolygon(item))) return [];
     return [
       {
         id: `door:${door.id}:${item.id}`,

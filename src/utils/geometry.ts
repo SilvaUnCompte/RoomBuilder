@@ -57,6 +57,20 @@ export function furnitureRect(f: Furniture): Rect {
   return { minX: f.x - width / 2, minY: f.y - length / 2, maxX: f.x + width / 2, maxY: f.y + length / 2 };
 }
 
+/** Corners of the rotated footprint. */
+export function furniturePolygon(f: Furniture): Point[] {
+  const angle = (f.rotation * Math.PI) / 180;
+  const cos = Math.cos(angle);
+  const sin = Math.sin(angle);
+  const [hw, hl] = [f.width / 2, f.length / 2];
+  return [
+    [-hw, -hl],
+    [hw, -hl],
+    [hw, hl],
+    [-hw, hl],
+  ].map(([x, y]) => ({ x: f.x + x * cos - y * sin, y: f.y + x * sin + y * cos }));
+}
+
 export interface WallFrame {
   /** Inner-face start point. */
   start: Point;
@@ -89,42 +103,53 @@ export function pointOnWall(frame: WallFrame, along: number, depth = 0): Point {
   };
 }
 
-/** Overlapping part of two rects, or undefined when they only touch or are apart. */
-export function intersectRects(a: Rect, b: Rect): Rect | undefined {
-  const r = {
-    minX: Math.max(a.minX, b.minX),
-    minY: Math.max(a.minY, b.minY),
-    maxX: Math.min(a.maxX, b.maxX),
-    maxY: Math.min(a.maxY, b.maxY),
-  };
-  return r.minX < r.maxX && r.minY < r.maxY ? r : undefined;
-}
-
 export const rectArea = (r: Rect): number => (r.maxX - r.minX) * (r.maxY - r.minY);
 
-/** Parts of `a` not covered by `b` (at most 4 rects). */
-export function subtractRect(a: Rect, b: Rect): Rect[] {
-  const overlap = intersectRects(a, b);
-  if (!overlap) return [a];
-  const parts: Rect[] = [
-    { ...a, maxY: overlap.minY },
-    { ...a, minY: overlap.maxY },
-    { minX: a.minX, maxX: overlap.minX, minY: overlap.minY, maxY: overlap.maxY },
-    { minX: overlap.maxX, maxX: a.maxX, minY: overlap.minY, maxY: overlap.maxY },
-  ];
-  return parts.filter((r) => r.minX < r.maxX && r.minY < r.maxY);
+export const rectPolygon = (r: Rect): Point[] => [
+  { x: r.minX, y: r.minY },
+  { x: r.maxX, y: r.minY },
+  { x: r.maxX, y: r.maxY },
+  { x: r.minX, y: r.maxY },
+];
+
+/** Positive when b is on one side of the line (o, a), negative on the other. */
+const cross = (o: Point, a: Point, b: Point): number => (a.x - o.x) * (b.y - o.y) - (a.y - o.y) * (b.x - o.x);
+
+const signedArea = (polygon: Point[]): number =>
+  polygon.reduce((sum, p, i) => sum + cross({ x: 0, y: 0 }, p, polygon[(i + 1) % polygon.length]), 0) / 2;
+
+export const polygonArea = (polygon: Point[]): number => Math.abs(signedArea(polygon));
+
+/** Part of `subject` inside the convex polygon `clip` (Sutherland-Hodgman). */
+export function clipPolygon(subject: Point[], clip: Point[]): Point[] {
+  const orientation = Math.sign(signedArea(clip));
+  return clip.reduce((input, a, i) => {
+    const b = clip[(i + 1) % clip.length];
+    const side = (p: Point) => orientation * cross(a, b, p);
+    return input.flatMap((p, j) => {
+      const q = input[(j + 1) % input.length];
+      const [sp, sq] = [side(p), side(q)];
+      const kept = sp >= 0 ? [p] : [];
+      if (sp >= 0 === sq >= 0) return kept;
+      const t = sp / (sp - sq);
+      return [...kept, { x: p.x + (q.x - p.x) * t, y: p.y + (q.y - p.y) * t }];
+    });
+  }, subject);
 }
 
-/** Parts of `rect` that lie outside every rect of `cover`. */
-export function uncoveredParts(rect: Rect, cover: Rect[]): Rect[] {
-  return cover.reduce<Rect[]>((parts, c) => parts.flatMap((p) => subtractRect(p, c)), [rect]);
+/** Area shared by a polygon and a convex polygon. */
+export const overlapArea = (a: Point[], convex: Point[]): number => polygonArea(clipPolygon(a, convex));
+
+function distanceToSegment(p: Point, a: Point, b: Point): number {
+  const lengthSq = (b.x - a.x) ** 2 + (b.y - a.y) ** 2;
+  const t =
+    lengthSq && Math.min(1, Math.max(0, ((p.x - a.x) * (b.x - a.x) + (p.y - a.y) * (b.y - a.y)) / lengthSq));
+  return Math.hypot(p.x - a.x - t * (b.x - a.x), p.y - a.y - t * (b.y - a.y));
 }
 
-export function distanceToRect(p: Point, r: Rect): number {
-  const dx = Math.max(r.minX - p.x, 0, p.x - r.maxX);
-  const dy = Math.max(r.minY - p.y, 0, p.y - r.maxY);
-  return Math.hypot(dx, dy);
-}
+/** Distance from a point outside (or on the edge of) a polygon to that polygon. */
+export const distanceToPolygon = (p: Point, polygon: Point[]): number =>
+  Math.min(...polygon.map((a, i) => distanceToSegment(p, a, polygon[(i + 1) % polygon.length])));
 
 export function rectFromPoints(a: Point, b: Point): Rect {
   return {
