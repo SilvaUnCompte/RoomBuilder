@@ -44,6 +44,21 @@ export class CameraRig {
 
     // Registered before the controls so the speed is set before they handle the event.
     domElement.addEventListener('wheel', (event) => {
+      // camera-controls always zooms (narrows the FOV) on pinch: replay it as a plain wheel so the 40° view dollies.
+      if (event.ctrlKey && this.viewMode === 'iso') {
+        event.preventDefault();
+        event.stopImmediatePropagation();
+        domElement.dispatchEvent(
+          new WheelEvent('wheel', {
+            clientX: event.clientX,
+            clientY: event.clientY,
+            deltaMode: event.deltaMode,
+            deltaY: (event.deltaY * PINCH_ZOOM_SPEED) / WHEEL_ZOOM_SPEED,
+            cancelable: true,
+          }),
+        );
+        return;
+      }
       this.controls.dollySpeed = event.ctrlKey ? PINCH_ZOOM_SPEED : WHEEL_ZOOM_SPEED;
     });
 
