@@ -2,6 +2,10 @@ import { targetKey, type EditorState } from '../model/EditorState';
 import type { Store } from '../model/Store';
 import { el } from '../utils/dom';
 import { furnitureCard, roomCard } from './cards';
+import { rangeField } from './form';
+
+/** Limits (cm) of the person height slider. */
+const PERSON_HEIGHT = { min: 120, max: 220 };
 
 interface SidePanelActions {
   addRoom(): void;
@@ -24,7 +28,21 @@ export function createSidePanel(store: Store, editor: EditorState, actions: Side
   const title = el('h2');
   const addButton = el('button', { className: 'add-button', textContent: '+' });
   const list = el('ul', { className: 'item-list' });
-  const root = el('aside', { className: 'side-panel panel' }, el('header', {}, title, addButton), list);
+  const personSettings = el(
+    'div',
+    { className: 'person-settings' },
+    rangeField('Your height', editor.state.personHeight, (personHeight) => editor.set({ personHeight }), {
+      ...PERSON_HEIGHT,
+      format: (cm) => `${(cm / 100).toFixed(2)} m`,
+    }),
+  );
+  const root = el(
+    'aside',
+    { className: 'side-panel panel' },
+    personSettings,
+    el('header', {}, title, addButton),
+    list,
+  );
 
   const roomItems = (): ListItem[] =>
     store.state.rooms.map((room) => {
@@ -80,11 +98,13 @@ export function createSidePanel(store: Store, editor: EditorState, actions: Side
   // Hover changes constantly: only re-render when something shown in the panel changed.
   let lastKey = '';
   editor.onChange((state) => {
+    personSettings.hidden = state.view !== 'pov';
     const key = [state.mode, state.focusedRoomId, targetKey(state.selected)].join('|');
     if (key === lastKey) return;
     lastKey = key;
     render();
   });
+  personSettings.hidden = editor.state.view !== 'pov';
   store.onChange(render);
   render();
   return root;

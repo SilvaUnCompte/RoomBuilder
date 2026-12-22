@@ -19,6 +19,7 @@ export interface Palette {
   background: string;
   showGrid: boolean;
   wall: string;
+  ceiling: string;
   floor: string;
   outdoorFloor: string;
   /** Hatching drawn over outdoor floors. */
@@ -38,6 +39,7 @@ export const PALETTES: Record<PlanStyle, Palette> = {
     background: '#e7e9ee',
     showGrid: true,
     wall: '#4a4d57',
+    ceiling: '#fbfaf7',
     floor: '#f1ece4',
     outdoorFloor: '#dcefd4',
     window: '#7cc7e8',
@@ -51,6 +53,7 @@ export const PALETTES: Record<PlanStyle, Palette> = {
     background: '#ffffff',
     showGrid: false,
     wall: '#1c1c1c',
+    ceiling: '#ffffff',
     floor: '#ffffff',
     outdoorFloor: '#ffffff',
     outdoorHatch: '#b5b5b5',
@@ -62,4 +65,10 @@ export const PALETTES: Record<PlanStyle, Palette> = {
     furniture: (color) => `#${new Color(color).lerp(WHITE, ARCHITECT_FADE).getHexString()}`,
     furnitureEdge: '#1c1c1c',
   },
+};
+
+/** Seen from inside, the dark walls of the plan would be oppressive: they are painted light instead. */
+export const INDOOR_PALETTES: Record<PlanStyle, Palette> = {
+  color: { ...PALETTES.color, showGrid: false, wall: '#f3efe8', floor: '#c8a882' },
+  architect: { ...PALETTES.architect, wall: '#ffffff' },
 };

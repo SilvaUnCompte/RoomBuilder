@@ -1,4 +1,4 @@
-import type { EditorState } from '../model/EditorState';
+import { VIEW_MODES, type EditorState } from '../model/EditorState';
 import type { CameraRig } from '../scene/CameraRig';
 import type { Store } from '../model/Store';
 import { findFurniture, rotateFurniture, snapFurnitureRotation } from '../model/mutations';
@@ -20,9 +20,15 @@ const NUDGE_STEP_SHIFT = 10;
 export function registerShortcuts(store: Store, editor: EditorState, rig: CameraRig): void {
   // Holding an arrow key nudges in a single undo step (a lost keyup ends it on blur).
   window.addEventListener('keyup', (event) => {
-    if (event.key.toLowerCase() in ARROWS) store.endTransaction();
+    const arrow = ARROWS[event.key.toLowerCase()];
+    if (!arrow) return;
+    store.endTransaction();
+    rig.walker.release(arrow);
   });
-  window.addEventListener('blur', () => store.endTransaction());
+  window.addEventListener('blur', () => {
+    store.endTransaction();
+    rig.walker.stop();
+  });
   window.addEventListener('keydown', (event) => {
     if (event.target instanceof HTMLInputElement || event.target instanceof HTMLTextAreaElement) return;
     const key = event.key.toLowerCase();
@@ -36,7 +42,8 @@ export function registerShortcuts(store: Store, editor: EditorState, rig: Camera
     } else if (key === 'tab' && !ctrl) {
       editor.setMode(editor.state.mode === 'room' ? 'furniture' : 'room');
     } else if (key === 'v' && !ctrl) {
-      editor.set({ view: editor.state.view === 'top' ? 'iso' : 'top' });
+      const next = VIEW_MODES.indexOf(editor.state.view) + 1;
+      editor.setView(VIEW_MODES[next % VIEW_MODES.length]);
     } else if (event.key === '?') {
       toggleHelp();
     } else if (key === 'r' && !ctrl) {
@@ -45,7 +52,8 @@ export function registerShortcuts(store: Store, editor: EditorState, rig: Camera
       if (editor.state.selected) editor.clearSelection();
       else editor.set({ focusedRoomId: undefined });
     } else if (key in ARROWS && !ctrl) {
-      moveSelectionOrCamera(store, editor, rig, event);
+      if (editor.state.view === 'pov') rig.walker.press(ARROWS[key]);
+      else moveSelectionOrCamera(store, editor, rig, event);
     } else if (key === 'delete' || key === 'backspace') {
       deleteSelection(store, editor);
     } else {

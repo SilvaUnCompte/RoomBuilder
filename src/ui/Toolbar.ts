@@ -12,6 +12,7 @@ export function createToolbar(editor: EditorState, actions: ToolbarActions): HTM
   const views: [ViewMode, string][] = [
     ['top', 'Map'],
     ['iso', '40°'],
+    ['pov', 'POV'],
   ];
   const modes: [EditMode, string][] = [
     ['room', 'Rooms'],
@@ -23,7 +24,7 @@ export function createToolbar(editor: EditorState, actions: ToolbarActions): HTM
     ['architect', 'Architect'],
   ];
 
-  const viewSwitch = segmented(views, (view) => editor.set({ view }), 'Switch view (V)');
+  const viewSwitch = segmented(views, (view) => editor.setView(view), 'Switch view (V)');
   const styleSwitch = segmented(styles, (planStyle) => editor.set({ planStyle }), 'Plan style');
   const modeSwitch = segmented(modes, (mode) => editor.setMode(mode), 'Edit mode');
   const dimensionsButton = el('button', {

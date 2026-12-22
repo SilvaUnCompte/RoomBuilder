@@ -25,7 +25,7 @@ import { validate } from './validation/validate';
 import { registerShortcuts } from './ui/shortcuts';
 import { createSidePanel } from './ui/SidePanel';
 import { createToolbar } from './ui/Toolbar';
-import { PALETTES } from './utils/colors';
+import { INDOOR_PALETTES, PALETTES } from './utils/colors';
 import { el } from './utils/dom';
 import {
   expandRect,
@@ -119,10 +119,10 @@ document.querySelector('#app')!.append(
       scene.fit();
     },
     exportPng() {
-      // Export without hover / selection tints.
-      scene.highlight([], undefined);
+      // The export is always a plan, without hover / selection tints.
+      buildScene(false);
       exportPng(scene);
-      scene.highlight([editor.state.hovered, ...(editor.state.flagged ?? [])], editor.state.selected);
+      rebuild();
     },
   }),
 );
@@ -141,7 +141,8 @@ scene.attach(dimensionLayer.group);
 
 const renderDimensions = () => {
   dimensions = computeDimensions(store.state, editor.state.linksOf);
-  if (editor.state.showAllDimensions) dimensions.push(...overviewDimensions(store.state));
+  if (editor.state.view === 'pov') dimensions = [];
+  else if (editor.state.showAllDimensions) dimensions.push(...overviewDimensions(store.state));
   dimensionLayer.render(dimensions, editor.state.activeDimension, editor.state.view === 'top');
   scene.requestRender();
 };
@@ -169,12 +170,17 @@ const renderRotationRing = () => {
   scene.requestRender();
 };
 
-const sceneKeyOf = (state: typeof editor.state) => [state.focusedRoomId, state.planStyle].join('|');
+const sceneKeyOf = (state: typeof editor.state) =>
+  [state.focusedRoomId, state.planStyle, state.view === 'pov'].join('|');
 let lastSceneKey = sceneKeyOf(editor.state);
 let lastDimensionKey = '';
 let lastRingKey = '';
+const buildScene = (indoor: boolean) => {
+  const { focusedRoomId, planStyle } = editor.state;
+  scene.rebuild(store.state, focusedRoomId, (indoor ? INDOOR_PALETTES : PALETTES)[planStyle], indoor);
+};
 const rebuild = () => {
-  scene.rebuild(store.state, editor.state.focusedRoomId, PALETTES[editor.state.planStyle]);
+  buildScene(editor.state.view === 'pov');
   scene.highlight([editor.state.hovered, ...(editor.state.flagged ?? [])], editor.state.selected);
 };
 
@@ -194,6 +200,7 @@ store.onChange((project) => {
 
 editor.onChange((state) => {
   scene.setView(state.view);
+  scene.rig.walker.setPersonHeight(state.personHeight);
   const sceneKey = sceneKeyOf(state);
   if (sceneKey !== lastSceneKey) {
     lastSceneKey = sceneKey;

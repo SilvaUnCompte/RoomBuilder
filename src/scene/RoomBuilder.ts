@@ -21,23 +21,25 @@ import {
   type Point,
   type Rect,
 } from '../utils/geometry';
-import {
-  cutsWall,
-  doorSwings,
-  type DoorSwing,
-  openingSpan,
-  swingPoint,
-  wallSliceRect,
-} from '../utils/openings';
-import { neighbourOpeningSpans } from '../utils/walls';
+import { doorSwings, type DoorSwing, openingSpan, swingPoint, wallSliceRect } from '../utils/openings';
+import { solidSpans, wallHoles } from '../utils/walls';
 import { pickableMesh } from './pickable';
 import { boxFromRect, edges, hatchTexture, label, lambert, polyline, toWorld } from './three-utils';
 
 /** Height (cm) of outdoor walls: drawn as ground markings, not as standing walls. */
 const OUTDOOR_WALL_HEIGHT = 2;
 
-/** Walls are always cut at a third of the room height (plan convention, keeps openings visible). */
-export const cutHeight = (room: Room): number => (room.outdoor ? OUTDOOR_WALL_HEIGHT : room.height / 3);
+/** Seen from above, walls are cut at a third of the room height (plan convention, keeps openings visible). */
+function wallHeight(room: Room, fullHeight: boolean): number {
+  if (room.outdoor) return OUTDOOR_WALL_HEIGHT;
+  return fullHeight ? room.height : room.height / 3;
+}
+
+/** [bottom, top] of the hole an opening makes in a full-height wall. */
+function openingHeights(opening: Opening): [number, number] {
+  const bottom = opening.type === 'window' ? (opening.sillHeight ?? 0) : 0;
+  return [bottom, bottom + opening.height];
+}
 
 const FLOOR_LINE_HEIGHT = 0.5;
 const ARC_SEGMENTS = 24;
@@ -50,15 +52,16 @@ const OUTLET_DEPTH = 4;
 /**
  * Builds the meshes of one room: floor, walls cut around openings, opening markers and door swings.
  * Walls shared with a neighbour are also cut around the neighbour's openings.
+ * `fullHeight` builds the room as seen from inside: whole walls, with sills and lintels, and a ceiling.
  */
-export function buildRoom(room: Room, project: Project, palette: Palette): Group {
-  const wallThickness = project.wallThickness;
+export function buildRoom(room: Room, project: Project, palette: Palette, fullHeight: boolean): Group {
   const group = new Group();
   group.add(buildFloor(room, palette));
-  for (const side of WALL_SIDES) {
-    buildWall(room, side, wallThickness, neighbourOpeningSpans(project, room, side), palette, group);
+  if (fullHeight && !room.outdoor) group.add(buildCeiling(room, palette));
+  for (const side of WALL_SIDES) buildWall(room, side, project, palette, fullHeight, group);
+  for (const opening of room.openings) {
+    buildOpening(room, opening, project.wallThickness, palette, fullHeight, group);
   }
-  for (const opening of room.openings) buildOpening(room, opening, wallThickness, palette, group);
   return group;
 }
 
@@ -73,7 +76,7 @@ export function buildFocusOutline(room: Room, wallThickness: number): Mesh {
     new MeshBasicMaterial({ color: COLORS.hover, side: DoubleSide }),
   );
   mesh.rotation.x = Math.PI / 2;
-  mesh.position.y = cutHeight(room) + 1;
+  mesh.position.y = wallHeight(room, false) + 1;
   return mesh;
 }
 
@@ -110,43 +113,49 @@ function buildFloor(room: Room, palette: Palette): Group {
   return group;
 }
 
+function buildCeiling(room: Room, palette: Palette): Mesh {
+  const ceiling = new Mesh(
+    new PlaneGeometry(room.width, room.length),
+    new MeshBasicMaterial({ color: palette.ceiling }),
+  );
+  ceiling.rotation.x = Math.PI / 2;
+  ceiling.position.copy(toWorld(rectCenter(roomInnerRect(room)), room.height));
+  return ceiling;
+}
+
 function buildWall(
   room: Room,
   side: WallSide,
-  thickness: number,
-  extraHoles: [number, number][],
+  project: Project,
   palette: Palette,
+  fullHeight: boolean,
   group: Group,
 ): void {
   const frame = wallFrame(room, side);
-  // N/S walls cover the corners so the outline is closed.
-  const extension = side === 'N' || side === 'S' ? thickness : 0;
-  const holes = room.openings
-    .filter((o) => o.wall === side && cutsWall(o))
-    .map((o) => openingSpan(o, frame))
-    .concat(extraHoles)
-    .sort((a, b) => a[0] - b[0]);
-
-  let cursor = -extension;
-  const solids: [number, number][] = [];
-  for (const [start, end] of holes) {
-    if (start > cursor) solids.push([cursor, start]);
-    cursor = Math.max(cursor, end);
-  }
-  if (frame.length + extension > cursor) solids.push([cursor, frame.length + extension]);
-
-  for (const [from, to] of solids) {
-    const mesh = boxFromRect(
-      wallSliceRect(frame, from, to, thickness),
-      0,
-      cutHeight(room),
-      lambert(palette.wall),
-    );
+  const addBlock = (from: number, to: number, bottom: number, top: number) => {
+    if (top <= bottom) return;
+    const rect = wallSliceRect(frame, from, to, project.wallThickness);
+    const mesh = boxFromRect(rect, bottom, top, lambert(palette.wall));
     group.add(pickableMesh(mesh, { kind: 'wall', roomId: room.id, side }));
+  };
+  const top = wallHeight(room, fullHeight);
+  for (const [from, to] of solidSpans(project, room, side)) addBlock(from, to, 0, top);
+  if (!fullHeight || room.outdoor) return;
+  for (const { from, to, opening } of wallHoles(project, room, side)) {
+    const [holeBottom, holeTop] = openingHeights(opening);
+    addBlock(from, to, 0, holeBottom);
+    addBlock(from, to, holeTop, top);
   }
 }
 
-function buildOpening(room: Room, opening: Opening, thickness: number, palette: Palette, group: Group): void {
+function buildOpening(
+  room: Room,
+  opening: Opening,
+  thickness: number,
+  palette: Palette,
+  fullHeight: boolean,
+  group: Group,
+): void {
   const frame = wallFrame(room, opening.wall);
   const [from, to] = openingSpan(opening, frame);
   const target = { kind: 'opening', roomId: room.id, openingId: opening.id } as const;
@@ -155,7 +164,7 @@ function buildOpening(room: Room, opening: Opening, thickness: number, palette: 
     const bottom = opening.sillHeight ?? 0;
     const marker = boxFromRect(rect, bottom, bottom + opening.height, lambert(palette.outlet));
     // Drawn over furniture so outlets stay visible on the plan.
-    (marker.material as MeshLambertMaterial).depthTest = false;
+    (marker.material as MeshLambertMaterial).depthTest = fullHeight;
     marker.renderOrder = 1;
     group.add(pickableMesh(marker, target));
     return;
@@ -163,7 +172,8 @@ function buildOpening(room: Room, opening: Opening, thickness: number, palette: 
   // Windows are glass blocks; doors and wall-less openings are invisible until highlighted.
   const isWindow = opening.type === 'window';
   const material = isWindow ? lambert(palette.window, palette.windowOpacity) : lambert(palette.floor, 0);
-  const marker = boxFromRect(wallSliceRect(frame, from, to, thickness), 0, cutHeight(room), material);
+  const [bottom, top] = fullHeight ? openingHeights(opening) : [0, wallHeight(room, false)];
+  const marker = boxFromRect(wallSliceRect(frame, from, to, thickness), bottom, top, material);
   group.add(pickableMesh(marker, target));
   if (isWindow && palette.windowEdge) group.add(edges(marker, palette.windowEdge));
 

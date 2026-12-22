@@ -20,6 +20,9 @@ export function roomInnerRect(room: Room): Rect {
   return { minX: room.x, minY: room.y, maxX: room.x + room.width, maxY: room.y + room.length };
 }
 
+export const rectContains = (r: Rect, p: Point): boolean =>
+  p.x >= r.minX && p.x <= r.maxX && p.y >= r.minY && p.y <= r.maxY;
+
 export function expandRect(r: Rect, margin: number): Rect {
   return { minX: r.minX - margin, minY: r.minY - margin, maxX: r.maxX + margin, maxY: r.maxY + margin };
 }
@@ -140,16 +143,31 @@ export function clipPolygon(subject: Point[], clip: Point[]): Point[] {
 /** Area shared by a polygon and a convex polygon. */
 export const overlapArea = (a: Point[], convex: Point[]): number => polygonArea(clipPolygon(a, convex));
 
-function distanceToSegment(p: Point, a: Point, b: Point): number {
+function closestPointOnSegment(p: Point, a: Point, b: Point): Point {
   const lengthSq = (b.x - a.x) ** 2 + (b.y - a.y) ** 2;
   const t =
     lengthSq && Math.min(1, Math.max(0, ((p.x - a.x) * (b.x - a.x) + (p.y - a.y) * (b.y - a.y)) / lengthSq));
-  return Math.hypot(p.x - a.x - t * (b.x - a.x), p.y - a.y - t * (b.y - a.y));
+  return { x: a.x + t * (b.x - a.x), y: a.y + t * (b.y - a.y) };
+}
+
+/** Point of the outline of a polygon that is closest to `p`. */
+export function closestPointOnPolygon(p: Point, polygon: Point[]): Point {
+  const distanceSq = (q: Point) => (p.x - q.x) ** 2 + (p.y - q.y) ** 2;
+  return polygon
+    .map((a, i) => closestPointOnSegment(p, a, polygon[(i + 1) % polygon.length]))
+    .reduce((best, q) => (distanceSq(q) < distanceSq(best) ? q : best));
 }
 
 /** Distance from a point outside (or on the edge of) a polygon to that polygon. */
-export const distanceToPolygon = (p: Point, polygon: Point[]): number =>
-  Math.min(...polygon.map((a, i) => distanceToSegment(p, a, polygon[(i + 1) % polygon.length])));
+export function distanceToPolygon(p: Point, polygon: Point[]): number {
+  const closest = closestPointOnPolygon(p, polygon);
+  return Math.hypot(p.x - closest.x, p.y - closest.y);
+}
+
+export function isInsidePolygon(p: Point, convex: Point[]): boolean {
+  const orientation = Math.sign(signedArea(convex));
+  return convex.every((a, i) => orientation * cross(a, convex[(i + 1) % convex.length], p) > 0);
+}
 
 export function rectFromPoints(a: Point, b: Point): Rect {
   return {

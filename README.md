@@ -6,6 +6,7 @@ A small simulator for trying out a flat layout before carrying a single piece of
   <img src="docs/screenshots/map-color.png" width="200" alt="Colour plan">
   <img src="docs/screenshots/map-architect.png" width="200" alt="Architect-style plan">
   <img src="docs/screenshots/view-40.png" width="200" alt="40° view">
+  <img src="docs/screenshots/view-pov.png" width="200" alt="POV view">
 </p>
 
 ## Getting started
@@ -24,7 +25,8 @@ A sample flat is loaded on first launch so you can play with it right away.
 
 Everything starts from the top-left corner:
 
-- **Map / 40°**: top view or perspective view (`V` key). Editing only happens in the top view; the 40° view is there to get a feel for the volumes. Walls are cut at a third of their height so you can see inside.
+- **Map / 40° / POV**: top view, perspective view or first-person view (`V` key). Editing only happens in the top view; the 40° view is there to get a feel for the volumes. Walls are cut at a third of their height so you can see inside.
+- **POV**: walk around the flat with the arrow keys (forwards, backwards and sideways), click and drag to look around and turn. Walls, windows and furniture taller than 30 cm stop you; doors and wall-less openings let you through. Set your height in the right panel (1.2 to 2.2 m): your eyes are 20 cm below it.
 - **Color / Architect**: colour plan, or a black and white architect-style plan.
 - **Rooms / Furniture**: what you're editing.
 - **Show dimensions**: every dimension at once.
@@ -90,7 +92,9 @@ The plan is saved automatically in the browser. At the bottom right:
 
 | Key | Action |
 | --- | --- |
-| `V` | Top view ↔ 40° view |
+| `V` | Top view → 40° view → POV view |
+| Arrow keys (POV view) | Walk forwards, backwards and sideways |
+| Click and drag (POV view) | Look around and turn |
 | `R` | Rotate the selected piece of furniture |
 | `Delete` | Delete the selected furniture, opening or outlet |
 | `Esc` | Deselect, then leave the room |

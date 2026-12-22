@@ -142,6 +142,11 @@ button {
   font-size: 15px;
 }
 
+.person-settings {
+  padding: 10px 12px;
+  border-bottom: 1px solid var(--border);
+}
+
 .add-button {
   width: 28px;
   height: 28px;
@@ -320,6 +325,19 @@ button {
 .field input:focus {
   outline: 2px solid var(--blue);
   outline-offset: -1px;
+}
+
+.field input[type='range'] {
+  width: 100%;
+  margin: 0;
+}
+
+.field-value {
+  position: absolute;
+  top: 0;
+  right: 0;
+  font-size: 11px;
+  font-weight: 600;
 }
 
 .field input[type='color'] {

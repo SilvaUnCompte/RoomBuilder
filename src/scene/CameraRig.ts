@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { Box3, OrthographicCamera, PerspectiveCamera, Vector3 } from 'three';
 import CameraControls from 'camera-controls';
 import type { ViewMode } from '../model/EditorState';
+import { Walker } from './Walker';
 
 CameraControls.install({ THREE });
 
@@ -29,13 +30,16 @@ export interface Insets {
   bottom: number;
 }
 
-/** Owns the two cameras (orthographic top view, perspective 40° view) and their controls. */
+/** Owns the cameras (orthographic top view, perspective 40° view, first-person view) and their controls. */
 export class CameraRig {
   readonly top: OrthographicCamera;
   readonly iso: PerspectiveCamera;
+  readonly walker: Walker;
   private readonly topControls: CameraControls;
   private readonly isoControls: CameraControls;
   private viewMode: ViewMode = 'top';
+  /** Visible height of the last view from above, restored when leaving the POV view. */
+  private lastVisibleHeight = 0;
   private viewport = { width: 1, height: 1 };
 
   constructor(domElement: HTMLElement) {
@@ -88,6 +92,8 @@ export class CameraRig {
     this.isoControls.dollyToCursor = true;
     this.isoControls.rotateTo(0, ISO_POLAR_ANGLE, false);
     this.isoControls.enabled = false;
+
+    this.walker = new Walker(domElement);
   }
 
   get view(): ViewMode {
@@ -95,20 +101,26 @@ export class CameraRig {
   }
 
   get camera(): OrthographicCamera | PerspectiveCamera {
-    return this.viewMode === 'top' ? this.top : this.iso;
+    return { top: this.top, iso: this.iso, pov: this.walker.camera }[this.viewMode];
   }
 
   private get controls(): CameraControls {
-    return this.viewMode === 'top' ? this.topControls : this.isoControls;
+    return { top: this.topControls, iso: this.isoControls, pov: this.walker.controls }[this.viewMode];
   }
 
   /** Switches view while keeping the same target and roughly the same visible area. */
   setView(view: ViewMode): void {
     if (view === this.viewMode) return;
-    const target = this.controls.getTarget(new Vector3());
+    const target = this.target();
+    // The POV target is at eye level: the other views look at the floor.
+    if (this.viewMode === 'pov') target.y = 0;
     const halfFov = THREE.MathUtils.degToRad(ISO_FOV / 2);
     const visibleHeight = this.visibleHeight();
-    if (view === 'iso') {
+    this.lastVisibleHeight = visibleHeight;
+    this.walker.stop();
+    if (view === 'pov') {
+      this.walker.standNear({ x: target.x, y: target.z });
+    } else if (view === 'iso') {
       this.isoControls.moveTo(target.x, target.y, target.z, false);
       this.isoControls.dollyTo(visibleHeight / (2 * Math.tan(halfFov)), false);
     } else {
@@ -122,6 +134,7 @@ export class CameraRig {
 
   /** World height (cm) visible at the target in the current view. */
   private visibleHeight(): number {
+    if (this.viewMode === 'pov') return this.lastVisibleHeight;
     if (this.viewMode === 'top') return (2 * ORTHO_HALF_HEIGHT) / this.top.zoom;
     return 2 * this.isoControls.distance * Math.tan(THREE.MathUtils.degToRad(ISO_FOV / 2));
   }
@@ -153,17 +166,25 @@ export class CameraRig {
       bottom: -ORTHO_HALF_HEIGHT,
     });
     this.top.updateProjectionMatrix();
-    this.iso.aspect = aspect;
-    this.iso.updateProjectionMatrix();
+    for (const camera of [this.iso, this.walker.camera]) {
+      camera.aspect = aspect;
+      camera.updateProjectionMatrix();
+    }
   }
 
   /** Returns true when the camera moved and a new frame is needed. */
   update(deltaSeconds: number): boolean {
+    if (this.viewMode === 'pov') this.walker.update(deltaSeconds);
     return this.controls.update(deltaSeconds);
   }
 
-  /** Frames the box inside the part of the canvas not covered by the UI. */
+  /** Frames the box inside the part of the canvas not covered by the UI. In the POV view, walks up to it. */
   fit(box: Box3, insets: Insets, animate = true): void {
+    if (this.viewMode === 'pov') {
+      const center = box.getCenter(new Vector3());
+      this.walker.standNear({ x: center.x, y: center.z });
+      return;
+    }
     const size = box.getSize(new Vector3());
     const { width, height } = this.viewport;
     const left = insets.left + FIT_MARGIN;

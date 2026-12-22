@@ -90,16 +90,18 @@ export class SceneManager {
     this.needsRender = true;
   }
 
-  rebuild(project: Project, focusedRoomId: string | undefined, palette: Palette): void {
+  /** `indoor` builds full-height rooms, to be seen from inside. */
+  rebuild(project: Project, focusedRoomId: string | undefined, palette: Palette, indoor: boolean): void {
     clearGroup(this.roomsGroup);
     clearGroup(this.furnitureGroup);
     clearGroup(this.overlayGroup);
     this.scene.background = new Color(palette.background);
     this.grid.visible = palette.showGrid;
-    for (const room of project.rooms) this.roomsGroup.add(buildRoom(room, project, palette));
+    for (const room of project.rooms) this.roomsGroup.add(buildRoom(room, project, palette, indoor));
     for (const item of project.furniture) this.furnitureGroup.add(buildFurniture(item, palette));
     const focused = project.rooms.find((r) => r.id === focusedRoomId);
-    if (focused) this.overlayGroup.add(buildFocusOutline(focused, project.wallThickness));
+    if (focused && !indoor) this.overlayGroup.add(buildFocusOutline(focused, project.wallThickness));
+    this.rig.walker.setProject(project);
     this.requestRender();
   }
 
@@ -110,6 +112,8 @@ export class SceneManager {
 
   setView(view: ViewMode): void {
     this.rig.setView(view);
+    // Labels are not hidden by walls: from inside, those of the whole flat would pile up.
+    this.labelRenderer.domElement.hidden = view === 'pov';
     this.requestRender();
   }
 
@@ -189,6 +193,8 @@ export class SceneManager {
     const output = Object.assign(document.createElement('canvas'), { width, height });
     const ctx = output.getContext('2d')!;
     ctx.drawImage(this.renderer.domElement, 0, 0);
+    // Attaches the labels rebuilt since the last frame, so that their CSS style can be read.
+    this.labelRenderer.render(this.scene, camera);
     paintLabels(ctx, this.scene, camera);
 
     this.grid.visible = previousGrid;

@@ -11,6 +11,8 @@ import {
   WALL_SIDES,
   furnitureRect,
   normalizeAngle,
+  rectContains,
+  roomInnerRect,
   rotationRingRadius,
   wallFrame,
   type Point,
@@ -34,9 +36,6 @@ function nearestWall(room: Room, point: Point): { side: WallSide; along: number 
   }
   return best;
 }
-
-const contains = (room: Room, p: Point) =>
-  p.x >= room.x && p.x <= room.x + room.width && p.y >= room.y && p.y <= room.y + room.length;
 
 /** Editing behaviour plugged into the canvas interaction: context menus and drags. */
 export function createEditingHooks(store: Store, editor: EditorState): InteractionHooks {
@@ -63,7 +62,7 @@ export function createEditingHooks(store: Store, editor: EditorState): Interacti
     const origin = { x: room.x, y: room.y };
     // Furniture standing in the room moves with it.
     const carried = store.state.furniture
-      .filter((f) => contains(room, f))
+      .filter((f) => rectContains(roomInnerRect(room), f))
       .map((f) => ({ id: f.id, x: f.x, y: f.y }));
     return {
       move: (point) =>

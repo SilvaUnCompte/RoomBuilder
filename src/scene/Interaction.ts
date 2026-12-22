@@ -50,8 +50,13 @@ export class Interaction {
     return this.editor.state.view === 'top';
   }
 
+  /** The POV view is for looking around only. */
+  private get pickingEnabled(): boolean {
+    return this.editor.state.view !== 'pov';
+  }
+
   private onHover = (event: PointerEvent): void => {
-    if (event.buttons !== 0) return;
+    if (event.buttons !== 0 || !this.pickingEnabled) return;
     const hovered = this.resolve(this.pickRaw(event)?.target);
     this.editor.set({ hovered });
     this.scene.canvas.style.cursor = hovered ? 'pointer' : 'default';
@@ -91,7 +96,7 @@ export class Interaction {
   private onCanvasPointerUp = (event: PointerEvent): void => {
     const isClick = event.button === LEFT_BUTTON && this.pressStart && this.isClick(event);
     this.pressStart = undefined;
-    if (isClick) this.click(event);
+    if (isClick && this.pickingEnabled) this.click(event);
   };
 
   private onContextMenu = (event: MouseEvent): void => {

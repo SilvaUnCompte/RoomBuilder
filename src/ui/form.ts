@@ -40,6 +40,32 @@ export function numberField(
   return field(label, input, unit);
 }
 
+interface RangeOptions {
+  min: number;
+  max: number;
+  format: (value: number) => string;
+}
+
+/** Slider with its current value next to the label, committing while it moves. */
+export function rangeField(
+  label: string,
+  value: number,
+  onInput: (value: number) => void,
+  { min, max, format }: RangeOptions,
+): HTMLElement {
+  const input = el('input', { type: 'range', min: String(min), max: String(max), value: String(value) });
+  const output = el('output', { className: 'field-value', textContent: format(value) });
+  input.addEventListener('input', () => {
+    output.textContent = format(input.valueAsNumber);
+    onInput(input.valueAsNumber);
+  });
+  // Gives the arrow keys back to the view once the slider is dropped.
+  input.addEventListener('pointerup', () => input.blur());
+  const root = field(label, input);
+  root.append(output);
+  return root;
+}
+
 export function textField(label: string, value: string, onCommit: (value: string) => void): HTMLElement {
   const input = el('input', { type: 'text', value });
   input.addEventListener('change', () => {

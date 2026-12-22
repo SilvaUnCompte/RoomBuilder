@@ -4,7 +4,9 @@ import type { WallSide } from './types';
 import type { PlanStyle } from '../utils/colors';
 
 export type EditMode = 'room' | 'furniture';
-export type ViewMode = 'top' | 'iso';
+/** In the order the V key goes through them. */
+export const VIEW_MODES = ['top', 'iso', 'pov'] as const;
+export type ViewMode = (typeof VIEW_MODES)[number];
 
 export type Target =
   | { kind: 'room'; roomId: string }
@@ -31,6 +33,8 @@ interface EditorFields {
   view: ViewMode;
   showAllDimensions: boolean;
   planStyle: PlanStyle;
+  /** Height (cm) of the person walking in the POV view. */
+  personHeight: number;
   /** Room being edited in room mode (blue outline). */
   focusedRoomId?: string;
   hovered?: Target;
@@ -53,7 +57,13 @@ type EditorEvents = { change: EditorFields };
 
 /** UI state that is not part of the project data (not saved, not undoable). */
 export class EditorState {
-  private fields: EditorFields = { mode: 'room', view: 'top', showAllDimensions: false, planStyle: 'color' };
+  private fields: EditorFields = {
+    mode: 'room',
+    view: 'top',
+    showAllDimensions: false,
+    planStyle: 'color',
+    personHeight: 175,
+  };
   private readonly emitter = mitt<EditorEvents>();
 
   get state(): Readonly<EditorFields> {
@@ -88,6 +98,10 @@ export class EditorState {
 
   setMode(mode: EditMode): void {
     this.set({ mode, hovered: undefined, selected: undefined, focusedRoomId: undefined });
+  }
+
+  setView(view: ViewMode): void {
+    this.set({ view, hovered: undefined });
   }
 
   clearSelection(): void {
